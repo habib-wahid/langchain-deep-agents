@@ -1,29 +1,42 @@
-from langchain.agents import create_agent
-from dotenv import load_dotenv
 
+from dotenv import load_dotenv
+from fastapi import FastAPI
+from langchain.agents import create_agent
+from langchain.tools import tool
+
+
+app = FastAPI()
 load_dotenv()
 
-def get_weather_info(city: str) -> str:
-    """Get the current weather for a given city."""
-    # Placeholder function to simulate fetching weather information
-    # In a real implementation, you would call a weather API here
-    return f"The current weather in {city} is sunny with a temperature of 25°C."
 
-def main():
-    print("Hello from agent-harness!")
+@tool
+def dummy_research(query: str) -> str:
+    """Simulate a research function that returns a dummy response."""
+    return f"Dummy research result for query: {query}"
 
-    agent = create_agent(
-        model="claude-sonnet-4-6",
-        tools=[get_weather_info],
-        system_prompt="You are a helpful assistant that provides weather information.",
+research_agent = create_agent(
+    model="claude-haiku-4-5",
+    tools = [dummy_research],
+    system_prompt="You are a research assistant. Use the provided tools to answer research queries.",
+)
+
+@app.get("/research/{query}")
+async def root(query: str):
+    print(f"Received query: {query}")
+
+    result = research_agent.invoke(
+       {
+           "messages": [
+                {
+                     "role": "user",
+                     "content": query
+                }
+           ]
+       }
     )
 
-    result = agent.invoke(
-        {"messages": [{"role": "user", "content": "What is the weather in Dhaka?"}]}
-    )
+    print(f"Agent Response : {result['messages'][-1].content_blocks}")
 
-    print("Agent response:", result["messages"][-1].content)
+    print(f"Agent response: {result}")
 
-
-if __name__ == "__main__":
-    main()
+    return result['messages'][-1].content
